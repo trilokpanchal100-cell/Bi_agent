@@ -1,0 +1,7 @@
+.env
+venv/
+__pycache__/
+.idea/
+data/warehouse.duckdb
+chats.json
+memory.db
