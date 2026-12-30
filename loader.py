@@ -1,0 +1,57 @@
+from dotenv import load_dotenv
+from requests_toolbelt.adapters import source
+
+load_dotenv()
+import os
+import sqlite3
+import duckdb
+import pandas as pd
+
+# SQL Database
+sql_con = sqlite3.connect('data/sql_database/sales.db')
+customers = pd.read_sql('SELECT * FROM customers', sql_con)
+orders = pd.read_sql('SELECT * FROM orders', sql_con)
+order_items = pd.read_sql('SELECT * FROM order_items', sql_con)
+payments = pd.read_sql('SELECT * FROM payments', sql_con)
+products = pd.read_sql('SELECT * FROM products', sql_con)
+sellers = pd.read_sql('SELECT * FROM sellers', sql_con)
+sql_con.close()
+
+# Excel Data Read
+targets = pd.read_excel('data/excel/targets_2018.xlsx', sheet_name='Monthly_Targets')
+region_map = pd.read_excel('data/excel/targets_2018.xlsx', sheet_name='Region_Map')
+
+# Google Sheet Data Raed
+promos = pd.read_csv("data/google_sheets/promo_calendar.csv")
+
+# CSV Data Read
+reviews = pd.read_csv("data/csv/order_reviews.csv")
+
+# Fixing Dates
+for col in ["order_purchase_timestamp","order_approved_at",
+            "order_delivered_customer_date", "order_estimated_delivery_date"]:
+    orders[col] = pd.to_datetime(orders[col])
+
+#CSV
+reviews['review_creation_date'] = pd.to_datetime(reviews['review_creation_date'])
+# Google Sheets
+promos['start_date'] = pd.to_datetime(promos['start_date'], format='mixed')
+promos['end_date'] = pd.to_datetime(promos['end_date'], format='mixed')
+
+
+tables = {
+    "customers": customers, "products": products, "sellers": sellers,
+    "orders": orders, "order_items": order_items, "payments": payments,
+    "targets": targets, "region_map": region_map,
+    "promos": promos, "reviews": reviews,
+}
+
+con = duckdb.connect('data/warehouse.duckdb')
+
+for name,df in tables.items():
+    con.execute(f'CREATE OR REPLACE TABLE {name} AS SELECT * FROM df')
+    print(name,'----------------------',df)
+
+con.close()
+
+print('DONE : WAREHOUSE.DUCKDB IS READY !!! ')
